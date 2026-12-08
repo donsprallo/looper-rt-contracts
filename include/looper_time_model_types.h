@@ -95,6 +95,15 @@ typedef struct {
     uint32_t time_reads;
     /** @brief Nanoseconds until the next scheduled event, or @ref LOOPER_TIME_NOTHING_DUE. */
     uint64_t next_due_ns;
+    /**
+     * @brief Basic blocks the firmware ran in the pass, its ISRs and tasks included.
+     *
+     * Counted only in a build whose firmware is compiled with
+     * `-fsanitize-coverage=trace-pc` (the time model `cycles` asks for one);
+     * 0 in any other build. Last in the structure, so that a model built
+     * against a header without it reads the fields before it as they were.
+     */
+    uint64_t blocks;
 } looper_pass_facts_t;
 
 /** @brief A time model. */
