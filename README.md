@@ -58,7 +58,7 @@ them.
 include(FetchContent)
 FetchContent_Declare(looper_rt_contracts
     GIT_REPOSITORY https://github.com/donsprallo/looper-rt-contracts.git
-    GIT_TAG        v0.5.0)
+    GIT_TAG        v0.6.0)
 FetchContent_MakeAvailable(looper_rt_contracts)
 
 target_link_libraries(my_chip PUBLIC looper::device)
@@ -184,6 +184,12 @@ priority, stack in words, entry), so that a run shows which task ran when. A
 port is written against it alone; the runtime defines `looper_rtos_host()`
 in a build with `LOOPER_RTOS`. Nothing else changes; `LOOPER_CONTRACT_ABI`
 stays 1.
+
+v0.6.0 adds `blocks` at the end of `looper_pass_facts_t`: the basic blocks
+the firmware ran in the pass, counted in a build compiled with
+`-fsanitize-coverage=trace-pc` and 0 in any other. The runtime's time model
+`cycles` turns them into target time. A model built against an older header
+reads the fields before it unchanged; `LOOPER_CONTRACT_ABI` stays 1.
 
 ## Checks
 
