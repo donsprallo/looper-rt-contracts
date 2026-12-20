@@ -58,7 +58,7 @@ them.
 include(FetchContent)
 FetchContent_Declare(looper_rt_contracts
     GIT_REPOSITORY https://github.com/donsprallo/looper-rt-contracts.git
-    GIT_TAG        v0.6.0)
+    GIT_TAG        v0.7.0)
 FetchContent_MakeAvailable(looper_rt_contracts)
 
 target_link_libraries(my_chip PUBLIC looper::device)
@@ -190,6 +190,12 @@ the firmware ran in the pass, counted in a build compiled with
 `-fsanitize-coverage=trace-pc` and 0 in any other. The runtime's time model
 `cycles` turns them into target time. A model built against an older header
 reads the fields before it unchanged; `LOOPER_CONTRACT_ABI` stays 1.
+
+v0.7.0 adds `register_peek` at the end of `looper_device_ops_t`: a register
+read without what reading does on the chip, so that a window can show the
+registers of a simulated chip without clearing an interrupt or a ready bit.
+It may be NULL; a model that leaves it out is unchanged, and
+`LOOPER_CONTRACT_ABI` stays 1.
 
 ## Checks
 
