@@ -265,6 +265,19 @@ typedef struct {
      * inputs itself, from zero, as its header says.
      */
     void (*input_changed)(void *chip, uint8_t input, bool high);
+
+    /**
+     * @brief Read one register as it stands, without what reading it does. May be NULL. Since v0.7.0.
+     *
+     * A window that shows the registers must not change them: reading an
+     * MCP23017's INTCAP clears its interrupt, reading a status register
+     * clears its ready bits, and a look at them would take that from the
+     * firmware. This answers what `register_read` would return and changes
+     * nothing. A model that leaves it NULL is read only where reading has no
+     * effect, which only its description can tell. An address the chip does
+     * not have reads as zero.
+     */
+    uint8_t (*register_peek)(const void *chip, uint16_t address);
 } looper_device_ops_t;
 
 /**

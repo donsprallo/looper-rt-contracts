@@ -37,6 +37,14 @@ static void demo_write(void *chip, uint16_t address, uint8_t value)
     }
 }
 
+/* What a register holds, without what reading it does: the demo has no such effect. */
+static uint8_t demo_peek(const void *chip, uint16_t address)
+{
+    const demo_chip_t *self = chip;
+
+    return (address < 4u) ? self->registers[address] : 0u;
+}
+
 static uint64_t demo_interval_us(const void *chip)
 {
     (void)chip;
@@ -106,6 +114,7 @@ static const looper_device_ops_t demo_ops = {
     .attached = demo_attached,
     .requested = demo_requested,
     .input_changed = demo_input_changed,
+    .register_peek = demo_peek,
 };
 
 /* A host as a test plays it: it keeps the last line level and the last element. */
@@ -311,6 +320,7 @@ int main(void)
 
     demo_ops.register_write(&chip, 2u, 0x5Au);
     failures += (demo_ops.register_read(&chip, 2u) == 0x5Au) ? 0 : 1;
+    failures += (demo_ops.register_peek(&chip, 2u) == 0x5Au) ? 0 : 1;
     failures += (demo_ops.interval_us(&chip) == 1000u) ? 0 : 1;
     failures += demo_ops.sample(&chip, inputs, 1u) ? 0 : 1;
     failures += (chip.last_input == 2.5) ? 0 : 1;
