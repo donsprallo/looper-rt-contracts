@@ -67,6 +67,14 @@ extern "C" {
 /** @brief Bytes of one CAN frame's payload, classic CAN. */
 #define LOOPER_DEVICE_CAN_PAYLOAD_CAPACITY 8u
 
+/**
+ * @brief Most bytes of memory one chip model keeps from one life to the next. Since v0.9.0.
+ *
+ * A 256-Mbit SPI-NOR flash. The runtime asks for no more than this, so that
+ * a model that never answers 0 to `memory_keep` cannot fill a disk.
+ */
+#define LOOPER_DEVICE_MEMORY_CAPACITY (32u * 1024u * 1024u)
+
 /** @brief No timer: what `schedule` answers when it cannot plan one. */
 #define LOOPER_DEVICE_NO_TIMER 0u
 
@@ -298,6 +306,42 @@ typedef struct {
      * which a hash of the seed, the word's offset and the bit holds.
      */
     void (*power_cut)(void *chip, uint64_t seed);
+
+    /**
+     * @brief Copy out what the chip keeps without power, from `offset` on. May be NULL. Since v0.9.0.
+     *
+     * Every life of the firmware is a process of its own, and the chip is
+     * built anew in each: a flash or an EEPROM on a bus would forget its
+     * contents at every reset, where the part keeps them. So, as a life ends
+     * -- a reset of any cause, a power cut (after `power_cut` tore the write
+     * in flight), a jump into another image, a fault -- the runtime asks the
+     * chip for the bytes it keeps without power, in pieces from offset 0 on,
+     * until it answers 0 or LOOPER_DEVICE_MEMORY_CAPACITY bytes were taken,
+     * and keeps them under the chip's name for the next life. The end of the
+     * simulation keeps nothing: the next run starts fresh.
+     *
+     * The model copies at most `capacity` bytes of its memory from `offset`
+     * on into `bytes` and answers how many it copied. What the pieces are is
+     * the model's: the array of a flash, the array and a status register of
+     * an EEPROM, as long as `memory_restore` reads them back the same way.
+     * Only what the part keeps without power belongs here; a register that a
+     * power-on resets does not. A write in flight at a reset that keeps the
+     * supply goes on in the part: the model counts it done.
+     */
+    size_t (*memory_keep)(const void *chip, size_t offset, uint8_t *bytes, size_t capacity);
+
+    /**
+     * @brief Take back what the last life kept, from `offset` on. May be NULL. Since v0.9.0.
+     *
+     * Called when the chip is bound and gets its name, before the firmware's
+     * first line, in pieces in order from offset 0 on; `total` is the length
+     * of all that was kept, the same in every call, so that a model refuses
+     * memory of another size -- another part, another configuration -- at
+     * the first piece and starts as the part leaves the factory. Not called
+     * for a chip that kept nothing: the first life of a run, unless the run
+     * was started with given contents.
+     */
+    void (*memory_restore)(void *chip, size_t offset, const uint8_t *bytes, size_t length, size_t total);
 } looper_device_ops_t;
 
 /**

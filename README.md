@@ -58,7 +58,7 @@ them.
 include(FetchContent)
 FetchContent_Declare(looper_rt_contracts
     GIT_REPOSITORY https://github.com/donsprallo/looper-rt-contracts.git
-    GIT_TAG        v0.8.0)
+    GIT_TAG        v0.9.0)
 FetchContent_MakeAvailable(looper_rt_contracts)
 
 target_link_libraries(my_chip PUBLIC looper::device)
@@ -204,6 +204,17 @@ seed the cut was armed with. It is called on a power cut and on a reset that
 takes the supply (power-on, brown-out), never on a reset that keeps it. It
 may be NULL; a model that leaves it out is unchanged, and
 `LOOPER_CONTRACT_ABI` stays 1.
+
+v0.9.0 adds `memory_keep` and `memory_restore` at the end of
+`looper_device_ops_t`, and `LOOPER_DEVICE_MEMORY_CAPACITY`: every life of the
+firmware is a process of its own, so a flash or an EEPROM on a bus would lose
+its contents at every reset. As a life ends -- any reset, a power cut after
+`power_cut`, a jump, a fault -- the runtime takes the chip's non-volatile bytes
+in pieces and keeps them under the chip's name; when the chip is bound and
+named in the next life it hands them back, with their whole length, so that a
+model refuses memory of another size. Both may be NULL; a model that leaves
+them out keeps nothing, as before, and `LOOPER_CONTRACT_ABI` stays 1: no
+member before them changed its meaning or its signature.
 
 ## Checks
 
