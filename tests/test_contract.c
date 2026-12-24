@@ -51,6 +51,32 @@ static void demo_power_cut(void *chip, uint64_t seed)
     ((demo_chip_t *)chip)->last_input = (double)seed;
 }
 
+/* What outlives the power: the demo keeps its registers, in pieces as small as asked. */
+static size_t demo_keep(const void *chip, size_t offset, uint8_t *bytes, size_t capacity)
+{
+    const demo_chip_t *self = chip;
+    size_t count = 0u;
+
+    while ((count < capacity) && (offset + count < sizeof(self->registers))) {
+        bytes[count] = self->registers[offset + count];
+        count++;
+    }
+    return count;
+}
+
+/* The last life's registers come back, unless they are of another size than the demo's. */
+static void demo_restore(void *chip, size_t offset, const uint8_t *bytes, size_t length, size_t total)
+{
+    demo_chip_t *self = chip;
+
+    if (total != sizeof(self->registers)) {
+        return;
+    }
+    for (size_t index = 0u; (index < length) && (offset + index < total); index++) {
+        self->registers[offset + index] = bytes[index];
+    }
+}
+
 static uint64_t demo_interval_us(const void *chip)
 {
     (void)chip;
@@ -122,6 +148,8 @@ static const looper_device_ops_t demo_ops = {
     .input_changed = demo_input_changed,
     .register_peek = demo_peek,
     .power_cut = demo_power_cut,
+    .memory_keep = demo_keep,
+    .memory_restore = demo_restore,
 };
 
 /* A host as a test plays it: it keeps the last line level and the last element. */
@@ -342,6 +370,24 @@ int main(void)
     failures += (chip.last_input == 2.0) ? 0 : 1;
     demo_ops.power_cut(&chip, 9u);
     failures += (chip.last_input == 9.0) ? 0 : 1;
+    {
+        /* Kept in pieces of three, restored into a chip of the next life, refused at another size. */
+        demo_chip_t next = {0};
+        uint8_t kept[8] = {0};
+        size_t taken = 0u;
+        size_t piece;
+
+        while ((piece = demo_ops.memory_keep(&chip, taken, &kept[taken], 3u)) != 0u) {
+            taken += piece;
+        }
+        failures += (taken == 4u) && (kept[2] == 0x5Au) ? 0 : 1;
+        demo_ops.memory_restore(&next, 0u, kept, 3u, taken);
+        demo_ops.memory_restore(&next, 3u, &kept[3], 1u, taken);
+        failures += (next.registers[2] == 0x5Au) ? 0 : 1;
+        demo_ops.memory_restore(&next, 0u, (const uint8_t[2]){0u, 0u}, 2u, 2u);
+        failures += (next.registers[0] == chip.registers[0]) && (next.registers[2] == 0x5Au) ? 0 : 1;
+        failures += (LOOPER_DEVICE_MEMORY_CAPACITY >= 16u * 1024u * 1024u) ? 0 : 1;
+    }
     {
         const uint8_t status_read[2] = {0x05u, 0x00u};
         uint8_t answer[2] = {0xFFu, 0xFFu};
