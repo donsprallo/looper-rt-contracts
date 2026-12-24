@@ -45,6 +45,12 @@ static uint8_t demo_peek(const void *chip, uint16_t address)
     return (address < 4u) ? self->registers[address] : 0u;
 }
 
+/* The power went: the demo notes the seed, as a flash would tear its page program by it. */
+static void demo_power_cut(void *chip, uint64_t seed)
+{
+    ((demo_chip_t *)chip)->last_input = (double)seed;
+}
+
 static uint64_t demo_interval_us(const void *chip)
 {
     (void)chip;
@@ -115,6 +121,7 @@ static const looper_device_ops_t demo_ops = {
     .requested = demo_requested,
     .input_changed = demo_input_changed,
     .register_peek = demo_peek,
+    .power_cut = demo_power_cut,
 };
 
 /* A host as a test plays it: it keeps the last line level and the last element. */
@@ -333,6 +340,8 @@ int main(void)
     failures += (chip.last_input == 7.0) ? 0 : 1;
     demo_ops.input_changed(&chip, 2u, true);
     failures += (chip.last_input == 2.0) ? 0 : 1;
+    demo_ops.power_cut(&chip, 9u);
+    failures += (chip.last_input == 9.0) ? 0 : 1;
     {
         const uint8_t status_read[2] = {0x05u, 0x00u};
         uint8_t answer[2] = {0xFFu, 0xFFu};
