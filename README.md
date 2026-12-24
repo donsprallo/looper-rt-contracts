@@ -58,7 +58,7 @@ them.
 include(FetchContent)
 FetchContent_Declare(looper_rt_contracts
     GIT_REPOSITORY https://github.com/donsprallo/looper-rt-contracts.git
-    GIT_TAG        v0.9.0)
+    GIT_TAG        v0.10.0)
 FetchContent_MakeAvailable(looper_rt_contracts)
 
 target_link_libraries(my_chip PUBLIC looper::device)
@@ -215,6 +215,15 @@ named in the next life it hands them back, with their whole length, so that a
 model refuses memory of another size. Both may be NULL; a model that leaves
 them out keeps nothing, as before, and `LOOPER_CONTRACT_ABI` stays 1: no
 member before them changed its meaning or its signature.
+
+v0.10.0 adds `read_input` at the end of `looper_device_host_t`: the value of
+one of the chip's analog inputs now, so that a chip on any bus whose
+conversion a timer of its own ends reads what it senses at that moment; an
+input the board did not wire reads NaN. It adds `paired_writes` at the end of
+`looper_spi_frame_t` and `looper_i2c_frame_t`: a write of several registers in
+one transfer as header (pointer) and data pairs, as a BME280 writes them. A
+frame or a host that leaves them out (zero, NULL) behaves as before, and
+`LOOPER_CONTRACT_ABI` stays 1.
 
 ## Checks
 
