@@ -278,6 +278,26 @@ typedef struct {
      * not have reads as zero.
      */
     uint8_t (*register_peek)(const void *chip, uint16_t address);
+
+    /**
+     * @brief The board lost its power, and the chip with it. May be NULL. Since v0.8.0.
+     *
+     * Called once, at the moment the power goes: a power cut a client or a
+     * chain armed, or a reset that takes the supply (power-on, brown-out). A
+     * reset that keeps the supply -- software, watchdog, the reset pin -- a
+     * jump into another image, a fault and the end of the simulation do not
+     * call it. What the chip was changing in its memory is left partly done
+     * here, as the part leaves a page program or an erase that the power
+     * interrupts; what it keeps beyond the power has to be written where the
+     * next life finds it before this returns. The board is gone: the chip
+     * does not act on it from here, and no timer it planned runs again.
+     *
+     * `seed` is the seed the cut was armed with (0 for none), so that a
+     * model tears the same bits every time, as the runtime does the
+     * microcontroller's own flash: of the bits that were to change, those for
+     * which a hash of the seed, the word's offset and the bit holds.
+     */
+    void (*power_cut)(void *chip, uint64_t seed);
 } looper_device_ops_t;
 
 /**
