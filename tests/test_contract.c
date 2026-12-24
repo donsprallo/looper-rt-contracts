@@ -203,6 +203,20 @@ static const looper_spi_frame_t demo_spi_frame = {
 
 static const looper_i2c_frame_t demo_i2c_frame = {.pointer_length = 1u, .auto_increment = true};
 
+/* A BME280 writes pointer and data in pairs on both buses (v0.10.0). */
+static const looper_i2c_frame_t demo_paired_i2c_frame = {.pointer_length = 1u, .auto_increment = true, .paired_writes = true};
+static const looper_spi_frame_t demo_paired_spi_frame = {
+    .read_mask = 0x80u, .read_value = 0x80u, .address_mask = 0x7Fu,
+    .header_length = 1u, .auto_increment = true, .paired_writes = true,
+};
+
+/* The analog input a chip reads at the end of its own conversion (v0.10.0). */
+static double host_read_input(void *context, uint8_t input)
+{
+    (void)context;
+    return 20.0 + (double)input;
+}
+
 static uint64_t demo_step_us;
 
 static const looper_time_param_spec_t demo_parameters[1] = {
@@ -347,7 +361,7 @@ int main(void)
     demo_chip_t chip = {{0u}, 0.0, NULL};
     const double inputs[1] = {2.5};
     demo_host_state_t state = {false, 0u};
-    const looper_device_host_t host = {.context = &state, .set_line = host_set_line, .push = host_push, .now_us = host_now_us, .pull = host_pull, .schedule = host_schedule};
+    const looper_device_host_t host = {.context = &state, .set_line = host_set_line, .push = host_push, .now_us = host_now_us, .pull = host_pull, .schedule = host_schedule, .read_input = host_read_input};
     int failures = check_rtos_port();
 
     demo_ops.attached(&chip, &host);
@@ -362,6 +376,8 @@ int main(void)
     failures += (!state.line && state.element == 25u) ? 0 : 1;
     failures += (demo_spi_frame.header_length == 1u) && (demo_i2c_frame.pointer_length == 1u) ? 0 : 1;
     failures += (LOOPER_DEVICE_INPUT_CAPACITY >= 1u) ? 0 : 1;
+    failures += demo_paired_i2c_frame.paired_writes && demo_paired_spi_frame.paired_writes && !demo_i2c_frame.paired_writes ? 0 : 1;
+    failures += (chip.host->read_input(chip.host->context, 1u) == 21.0) ? 0 : 1;
     demo_ops.requested(&chip, 1u);
     failures += (chip.last_input == 42.0) ? 0 : 1;
     (void)host.schedule(host.context, 3000u, demo_busy_over, &chip);

@@ -199,6 +199,19 @@ typedef struct {
      * @retval false Not wired to a CAN bus, or the bus took no frame.
      */
     bool (*can_send)(void *context, const looper_device_can_frame_t *frame);
+
+    /**
+     * @brief The value of an analog input of the chip now, in its own units. Since v0.10.0.
+     *
+     * The inputs are those a sample is handed (`sample`), in the chip's
+     * order: the board wires them to analog channels of the simulation. A
+     * chip that measures on a clock of its own -- a sensor whose conversion
+     * a timer ends, on any bus -- reads what it senses here, at the moment
+     * the conversion ends, rather than waiting for a sample. An input the
+     * board did not wire reads NaN, so that the chip keeps what it had.
+     * May be NULL in a runtime older than v0.10.0.
+     */
+    double (*read_input)(void *context, uint8_t input);
 } looper_device_host_t;
 
 /**
@@ -426,13 +439,23 @@ typedef struct {
      * When false every data byte addresses the same register.
      */
     bool auto_increment;
+    /**
+     * @brief Whether a write is pairs of a header and a data byte. Since v0.10.0.
+     *
+     * A BME280 writes several registers in one transfer as address and data
+     * pairs (Bosch BME280 datasheet, 6.3.1 "SPI write"): every second byte
+     * after the first data byte is the header of the next register, not
+     * data. Only for a one-byte header. Reads stay a burst.
+     */
+    bool paired_writes;
 } looper_spi_frame_t;
 
 /**
  * @brief How a device frames an I2C transaction.
  *
  * The first bytes written are the register pointer, high byte first; the
- * rest of a write is stored from there on. A read that writes nothing
+ * rest of a write is stored from there on, or, with `paired_writes`, is
+ * data and pointer in turn. A read that writes nothing
  * carries on from where the pointer stands, and a read before any pointer
  * was ever set is not acknowledged.
  */
@@ -441,6 +464,15 @@ typedef struct {
     uint8_t pointer_length;
     /** @brief Whether the pointer advances across a burst. */
     bool auto_increment;
+    /**
+     * @brief Whether a write is pairs of a register pointer and a data byte. Since v0.10.0.
+     *
+     * A BME280 writes several registers in one transaction as pointer and
+     * data pairs (Bosch BME280 datasheet, 6.2.1 "I2C write"), where a burst
+     * would store the second pointer as data. With this every data byte is
+     * followed by the pointer of the next one. Reads stay a burst.
+     */
+    bool paired_writes;
 } looper_i2c_frame_t;
 
 #ifdef __cplusplus
