@@ -58,7 +58,7 @@ them.
 include(FetchContent)
 FetchContent_Declare(looper_rt_contracts
     GIT_REPOSITORY https://github.com/donsprallo/looper-rt-contracts.git
-    GIT_TAG        v0.10.0)
+    GIT_TAG        v0.11.0)
 FetchContent_MakeAvailable(looper_rt_contracts)
 
 target_link_libraries(my_chip PUBLIC looper::device)
@@ -223,6 +223,17 @@ input the board did not wire reads NaN. It adds `paired_writes` at the end of
 `looper_spi_frame_t` and `looper_i2c_frame_t`: a write of several registers in
 one transfer as header (pointer) and data pairs, as a BME280 writes them. A
 frame or a host that leaves them out (zero, NULL) behaves as before, and
+`LOOPER_CONTRACT_ABI` stays 1.
+
+v0.11.0 adds two functions at the end of `looper_device_host_t`, for a chip
+with memory of its own. `memory_programming` says that the chip begins to
+program or to erase a number of bytes: a power cut armed after a number of
+bytes counts them with those of the microcontroller's flash and may come
+inside the operation. `memory_changed` says which of the bytes of
+`memory_keep` are new: the runtime takes them at once, so that a life whose
+process is stopped from outside keeps them too. A chip model written for an
+older version calls neither and works unchanged; one that calls them checks
+first that the host has them (not `NULL`), since an older runtime does not.
 `LOOPER_CONTRACT_ABI` stays 1.
 
 ## Checks
