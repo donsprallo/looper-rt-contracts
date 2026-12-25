@@ -28,12 +28,20 @@ static uint8_t demo_read(void *chip, uint16_t address)
     return (address < 4u) ? self->registers[address] : 0u;
 }
 
+/* A register is memory of the demo: counted before it is programmed, handed over when it changed (v0.11.0). */
 static void demo_write(void *chip, uint16_t address, uint8_t value)
 {
     demo_chip_t *self = chip;
 
-    if (address < 4u) {
-        self->registers[address] = value;
+    if (address >= 4u) {
+        return;
+    }
+    if ((self->host != NULL) && (self->host->memory_programming != NULL)) {
+        self->host->memory_programming(self->host->context, 1u, false);
+    }
+    self->registers[address] = value;
+    if ((self->host != NULL) && (self->host->memory_changed != NULL)) {
+        self->host->memory_changed(self->host->context, address, 1u);
     }
 }
 
@@ -156,6 +164,8 @@ static const looper_device_ops_t demo_ops = {
 typedef struct {
     bool line;
     uint8_t element;
+    size_t programmed;
+    size_t changed_at;
 } demo_host_state_t;
 
 static void host_set_line(void *context, uint8_t line, bool high)
@@ -215,6 +225,40 @@ static double host_read_input(void *context, uint8_t input)
 {
     (void)context;
     return 20.0 + (double)input;
+}
+
+/* What a chip with memory tells of it (v0.11.0): the bytes it programs, and which are new. */
+static void host_memory_programming(void *context, size_t length, bool erase)
+{
+    ((demo_host_state_t *)context)->programmed += erase ? 0u : length;
+}
+
+static void host_memory_changed(void *context, size_t offset, size_t length)
+{
+    (void)length;
+    ((demo_host_state_t *)context)->changed_at = offset;
+}
+
+/* The memory of a chip is counted and handed over by a host that has both, and kept by one that has neither. */
+static int memory_failures(void)
+{
+    demo_host_state_t state = {false, 0u, 0u, 0u};
+    const looper_device_host_t host = {
+        .context = &state, .set_line = host_set_line,
+        .memory_programming = host_memory_programming, .memory_changed = host_memory_changed,
+    };
+    const looper_device_host_t older = {.context = &state, .set_line = host_set_line};
+    demo_chip_t chip = {{0u}, 0.0, NULL};
+    int failures = 0;
+
+    demo_ops.attached(&chip, &host);
+    demo_ops.register_write(&chip, 3u, 0x11u);
+    failures += (state.programmed == 1u) && (state.changed_at == 3u) ? 0 : 1;
+    demo_ops.attached(&chip, &older);
+    demo_ops.register_write(&chip, 1u, 0x22u);
+    failures += (state.programmed == 1u) && (state.changed_at == 3u) ? 0 : 1;
+    failures += (demo_ops.register_read(&chip, 1u) == 0x22u) ? 0 : 1;
+    return failures;
 }
 
 static uint64_t demo_step_us;
@@ -360,7 +404,7 @@ int main(void)
 {
     demo_chip_t chip = {{0u}, 0.0, NULL};
     const double inputs[1] = {2.5};
-    demo_host_state_t state = {false, 0u};
+    demo_host_state_t state = {false, 0u, 0u, 0u};
     const looper_device_host_t host = {.context = &state, .set_line = host_set_line, .push = host_push, .now_us = host_now_us, .pull = host_pull, .schedule = host_schedule, .read_input = host_read_input};
     int failures = check_rtos_port();
 
@@ -413,6 +457,7 @@ int main(void)
         failures += (frame.length <= LOOPER_DEVICE_CAN_PAYLOAD_CAPACITY) ? 0 : 1;
     }
     failures += time_model_failures();
+    failures += memory_failures();
     printf("contract_c: %d failed\n", failures);
     return (failures == 0) ? 0 : 1;
 }

@@ -212,6 +212,41 @@ typedef struct {
      * May be NULL in a runtime older than v0.10.0.
      */
     double (*read_input)(void *context, uint8_t input);
+
+    /**
+     * @brief The chip begins to program or to erase `length` bytes of its own memory. Since v0.11.0.
+     *
+     * A power cut armed "after N bytes" counts these bytes together with
+     * those of the microcontroller's flash, and may come inside this
+     * operation. Then the power goes here: the runtime calls `power_cut` and
+     * takes the memory with `memory_keep` before this returns, and it does
+     * not return, since the firmware's life is over. So the model calls it as
+     * the last step of beginning the operation: what is in flight is noted
+     * already, so that `power_cut` can tear it, and nothing of it is done.
+     *
+     * @param length The bytes this operation programs or erases, as the part
+     *        does them: those the firmware sent, or the whole sector.
+     * @param erase Whether it erases; a cut can be armed for one of the two.
+     *
+     * May be NULL in a runtime older than v0.11.0, which counts only the
+     * microcontroller's flash.
+     */
+    void (*memory_programming)(void *context, size_t length, bool erase);
+
+    /**
+     * @brief `length` bytes from `offset` on of what the chip keeps without power are new now. Since v0.11.0.
+     *
+     * In the numbering of `memory_keep`, which the runtime asks for exactly
+     * these bytes before this returns, to put them where the next life finds
+     * them. A life that ends without the runtime -- its process is stopped
+     * from outside -- then keeps them too. Call it when an operation is over;
+     * once for each stretch, if it changed several (a sector and its wear
+     * count). The end of a life takes the whole memory as before, so a model
+     * that never calls it loses only what a stopped process would have kept.
+     *
+     * May be NULL in a runtime older than v0.11.0.
+     */
+    void (*memory_changed)(void *context, size_t offset, size_t length);
 } looper_device_host_t;
 
 /**
@@ -330,8 +365,8 @@ typedef struct {
      * in flight), a jump into another image, a fault -- the runtime asks the
      * chip for the bytes it keeps without power, in pieces from offset 0 on,
      * until it answers 0 or LOOPER_DEVICE_MEMORY_CAPACITY bytes were taken,
-     * and keeps them under the chip's name for the next life. The end of the
-     * simulation keeps nothing: the next run starts fresh.
+     * and keeps them under the chip's name for the next life. A model that
+     * calls the host's `memory_changed` is asked for those bytes at once.
      *
      * The model copies at most `capacity` bytes of its memory from `offset`
      * on into `bytes` and answers how many it copied. What the pieces are is
